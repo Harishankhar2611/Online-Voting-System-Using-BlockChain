@@ -1,34 +1,35 @@
 CREATE TABLE IF NOT EXISTS voters (
   voter_id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL,
-  phone TEXT NOT NULL, dob DATE NOT NULL, has_voted BOOLEAN NOT NULL DEFAULT FALSE
+  phone TEXT NOT NULL, dob TEXT NOT NULL CHECK (dob ~ '^[0-9]{2}/[0-9]{2}/[0-9]{4}$'), has_voted BOOLEAN NOT NULL DEFAULT FALSE
 );
+
+-- Convert an existing DATE column to the required DD/MM/YYYY text format.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'voters'
+      AND column_name = 'dob' AND data_type = 'date'
+  ) THEN
+    ALTER TABLE voters ALTER COLUMN dob TYPE TEXT
+      USING TO_CHAR(dob, 'DD/MM/YYYY');
+  END IF;
+END $$;
 CREATE TABLE IF NOT EXISTS parties (
   id INTEGER PRIMARY KEY, name TEXT NOT NULL, display_name TEXT NOT NULL,
   image_url TEXT NOT NULL, color TEXT NOT NULL DEFAULT '#4f46e5', votes INTEGER NOT NULL DEFAULT 0
-);
-CREATE TABLE IF NOT EXISTS elections (
-  id UUID PRIMARY KEY, starts_at TIMESTAMPTZ NOT NULL, ends_at TIMESTAMPTZ NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), CHECK (ends_at > starts_at)
 );
 CREATE TABLE IF NOT EXISTS otp_codes (
   voter_id TEXT PRIMARY KEY REFERENCES voters(voter_id), code_hash TEXT NOT NULL,
   expires_at TIMESTAMPTZ NOT NULL, used BOOLEAN NOT NULL DEFAULT FALSE
 );
-CREATE TABLE IF NOT EXISTS votes (
-  id UUID PRIMARY KEY, voter_id TEXT UNIQUE NOT NULL REFERENCES voters(voter_id),
-  party_id INTEGER NOT NULL REFERENCES parties(id), created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-CREATE TABLE IF NOT EXISTS blocks (
-  block_index INTEGER PRIMARY KEY, vote_id UUID, voter_id TEXT, party_id INTEGER,
-  prev_hash TEXT NOT NULL, hash TEXT NOT NULL, timestamp TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
 
 INSERT INTO voters (voter_id, name, email, phone, dob) VALUES
-('VOTER-001','Alice Johnson','alice.johnson@example.com','+1-555-0101','1990-04-12'),
-('VOTER-002','Bob Smith','bob.smith@example.com','+1-555-0102','1985-09-23'),
-('VOTER-003','Carol Williams','carol.williams@example.com','+1-555-0103','1992-12-05'),
-('VOTER-004','David Brown','david.brown@example.com','+1-555-0104','1988-07-18'),
-('VOTER-005','Eve Garcia','eve.garcia@example.com','+1-555-0105','1995-01-30')
+('VOTER-001','Alice Johnson','alice.johnson@example.com','+1-555-0101','12/04/1990'),
+('VOTER-002','Bob Smith','bob.smith@example.com','+1-555-0102','23/09/1985'),
+('VOTER-003','Carol Williams','carol.williams@example.com','+1-555-0103','05/12/1992'),
+('VOTER-004','David Brown','david.brown@example.com','+1-555-0104','18/07/1988'),
+('VOTER-005','Eve Garcia','eve.garcia@example.com','+1-555-0105','30/01/1995')
 ON CONFLICT (voter_id) DO NOTHING;
 
 INSERT INTO parties (id, name, display_name, image_url) VALUES
@@ -44,6 +45,3 @@ INSERT INTO parties (id, name, display_name, image_url) VALUES
 (10,'J','Solidarity Union','https://images.pexels.com/photos/35366854/pexels-photo-35366854.jpeg?auto=compress&cs=tinysrgb&w=640')
 ON CONFLICT (id) DO NOTHING;
 
-INSERT INTO blocks (block_index, prev_hash, hash) VALUES
-(0, '0', '0000000000000000000000000000000000000000000000000000000000000000')
-ON CONFLICT (block_index) DO NOTHING;
